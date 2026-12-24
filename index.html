@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4a1d6e">
+<title>報到選課｜台灣正道福音神學院</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+/* ============ 設定（只需要改這裡） ============ */
+const CONFIG = {
+  // 部署 Apps Script 後，把「網頁應用程式網址」貼在這裡。留空＝示範模式（資料只存在本機瀏覽器）。
+  API_URL: "",
+  // 學院標誌圖檔網址或相對路徑（例如 "logo.png"）。留空則顯示簡單的十字徽記。
+  LOGO_URL: "",
+  SCHOOL: "台灣正道福音神學院",
+  TERM: "2026 學年度碩士科 · 春季課程",
+  PERIOD: "2027/02/22 – 06/11（04/05 – 04/09 溫書週）"
+};
+</script>
+<style>
+:root{
+  --paper:#faf5ea; --card:#fffdf8; --ink:#2c2135; --soft:#6f6478; --line:#e7dcc8;
+  --purple:#4a1d6e; --purple-2:#6a3a94; --gold:#e3a224; --gold-soft:#f8e9c4;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.7;
+  background-image:radial-gradient(circle at 12% -5%,#fff6dc 0,transparent 42%),radial-gradient(circle at 100% 0,#efe3f6 0,transparent 38%);
+  background-attachment:fixed;padding-bottom:calc(96px + var(--safe-b))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+
+/* 頁首 */
+.hero{text-align:center;padding-top:44px;padding-bottom:26px}
+.emblem{width:76px;height:76px;margin:0 auto 14px;display:grid;place-items:center}
+.emblem img{max-width:100%;max-height:100%}
+.hero h1{font-family:var(--serif);font-weight:900;font-size:clamp(26px,7vw,38px);letter-spacing:.14em;margin:0;color:var(--purple)}
+.hero .term{font-family:var(--serif);font-weight:700;margin:8px 0 2px;letter-spacing:.08em}
+.hero .period{color:var(--soft);font-size:14px}
+.rule{display:flex;align-items:center;gap:12px;margin:22px auto 0;max-width:340px;color:var(--gold)}
+.rule::before,.rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.rule::after{transform:scaleX(-1)}
+.verse{font-family:var(--serif);color:var(--purple-2);margin:14px 0 0;font-size:15.5px;letter-spacing:.06em}
+.verse small{display:block;color:var(--soft);font-family:var(--sans);font-size:12.5px;letter-spacing:.04em;margin-top:2px}
+.demo{background:var(--gold-soft);border:1px dashed var(--gold);border-radius:12px;padding:8px 14px;font-size:13.5px;margin-top:18px;display:none}
+
+/* 區塊 */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;margin-top:18px;box-shadow:0 8px 26px -18px rgba(74,29,110,.45)}
+.step{font-family:var(--serif);font-weight:700;font-size:19px;margin:0 0 4px;display:flex;align-items:baseline;gap:10px}
+.step b{color:var(--gold);font-size:14px;letter-spacing:.2em}
+.hint{color:var(--soft);font-size:14px;margin:0 0 12px}
+.field{width:100%;min-height:54px;padding:12px 16px;border:1.5px solid var(--line);border-radius:14px;background:#fff;font-size:18px;outline:none;transition:border-color .2s,box-shadow .2s}
+.field:focus{border-color:var(--purple-2);box-shadow:0 0 0 4px rgba(106,58,148,.13)}
+textarea.field{min-height:92px;font-size:16px;resize:vertical}
+
+/* 篩選 */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 18px 10px;margin:0 -18px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:40px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:14.5px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--purple);border-color:var(--purple);color:#fff}
+
+/* 課程 */
+.group{font-family:var(--serif);font-weight:700;color:var(--purple);margin:26px 0 10px;display:flex;align-items:center;gap:12px;letter-spacing:.1em}
+.group::after{content:"";flex:1;height:1px;background:var(--line)}
+.course{position:relative;display:block;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px 56px 16px 18px;margin-bottom:12px;cursor:pointer;transition:border-color .2s,background .2s,transform .12s}
+.course:active{transform:scale(.99)}
+.course input{position:absolute;opacity:0;pointer-events:none}
+.tick{position:absolute;right:16px;top:16px;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:#fff;display:grid;place-items:center;transition:.2s}
+.tick svg{width:15px;height:15px;stroke:#fff;stroke-width:3.2;fill:none;opacity:0}
+.course:has(input:checked){border-color:var(--gold);background:#fffaf0;box-shadow:0 10px 24px -18px rgba(227,162,36,.9)}
+.course:has(input:checked) .tick{background:var(--gold);border-color:var(--gold)}
+.course:has(input:checked) .tick svg{opacity:1}
+.course:has(input:focus-visible){outline:3px solid rgba(106,58,148,.4);outline-offset:2px}
+.c-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}
+.code{font-size:12.5px;letter-spacing:.08em;color:var(--soft);font-weight:500}
+.tag{font-size:12px;padding:1px 9px;border-radius:999px;background:#efe6f6;color:var(--purple)}
+.tag[data-t="一年級"]{background:#e3effb;color:#1c5d9c}
+.tag[data-t="二年級"]{background:#fbe6e3;color:#a23a2c}
+.tag[data-t="三年級"]{background:#e3f4e6;color:#23763a}
+.tag[data-t="家庭事工"]{background:#fdebd3;color:#a85e08}
+.tag[data-t="選修"]{background:#fff;color:#b3261e;border:1px solid #e7b3ae}
+.tag[data-t="必修"]{background:var(--gold-soft);color:#7a5200}
+.c-name{font-family:var(--serif);font-weight:700;font-size:19px;line-height:1.4;margin:0}
+.c-meta{font-size:14.5px;color:var(--ink);margin:4px 0 0}
+.c-meta span+span::before{content:"·";margin:0 7px;color:var(--gold)}
+.c-desc{font-size:14px;color:var(--soft);margin:6px 0 0;white-space:pre-line}
+.empty{text-align:center;color:var(--soft);padding:36px 0}
+
+/* 底部列 */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,253,248,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 18px calc(12px + var(--safe-b))}
+.bar .wrap{display:flex;align-items:center;gap:14px;padding:0}
+.count{flex:1;font-size:14px;color:var(--soft);line-height:1.35}
+.count b{display:block;font-family:var(--serif);font-size:19px;color:var(--ink)}
+.btn{min-height:52px;padding:0 26px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--purple),var(--purple-2));color:#fff;font-weight:700;font-size:17px;letter-spacing:.1em;box-shadow:0 10px 22px -12px var(--purple)}
+.btn:disabled{opacity:.45;box-shadow:none}
+.btn.ghost{background:#fff;color:var(--purple);border:1.5px solid var(--purple);box-shadow:none}
+.btn.gold{background:linear-gradient(135deg,#d6921a,var(--gold));box-shadow:0 10px 22px -12px var(--gold)}
+.btn.sm{min-height:42px;padding:0 16px;font-size:14.5px;letter-spacing:.04em}
+.btn.danger{background:#fff;color:#b3261e;border:1.5px solid #e7b3ae;box-shadow:none}
+
+/* 後台側邊按鍵 */
+.side{position:fixed;right:0;top:38%;z-index:15;border:0;background:var(--purple);color:#f5e7c3;border-radius:9px 0 0 9px;padding:12px 2px;font-size:11px;line-height:1.2;width:17px;writing-mode:vertical-rl;letter-spacing:.3em;opacity:.6;min-height:64px}
+.side:hover,.side:focus{opacity:1}
+
+/* 對話框 */
+dialog{border:0;border-radius:22px;padding:0;width:min(560px,calc(100vw - 28px));max-height:calc(100dvh - 40px);background:var(--card);color:var(--ink);box-shadow:0 30px 80px -20px rgba(44,33,53,.6)}
+dialog::backdrop{background:rgba(44,33,53,.5);backdrop-filter:blur(3px)}
+.dlg{padding:24px 22px calc(20px + var(--safe-b))}
+.dlg h2{font-family:var(--serif);font-size:22px;margin:0 0 6px;color:var(--purple)}
+.dlg label{display:block;font-size:13.5px;color:var(--soft);margin:12px 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.row .btn{flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.sum li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.sum li span:last-child{color:var(--soft);white-space:nowrap}
+.total{display:flex;justify-content:space-between;font-family:var(--serif);font-weight:700;font-size:18px;margin-top:12px}
+
+/* 完成頁 */
+#done{display:none;text-align:center}
+.seal{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;background:var(--gold-soft);border:2px solid var(--gold);display:grid;place-items:center}
+.seal svg{width:40px;height:40px;stroke:var(--purple);stroke-width:3;fill:none}
+#done h2{font-family:var(--serif);font-size:26px;margin:0;color:var(--purple);letter-spacing:.1em}
+.receipt{text-align:left}
+
+/* 後台 */
+#admin{display:none}
+.a-item{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.a-item .t{flex:1;min-width:0}
+.a-item .t b{display:block;font-family:var(--serif)}
+.a-item .t small{color:var(--soft);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.a-item.off .t{opacity:.45}
+.toast{position:fixed;left:50%;bottom:calc(110px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:999px;font-size:14.5px;z-index:99;opacity:0;pointer-events:none;transition:opacity .25s;max-width:88vw;text-align:center}
+.toast.show{opacity:1}
+footer{text-align:center;color:var(--soft);font-size:12.5px;padding:30px 0 10px}
+
+@media (max-width:420px){.two{grid-template-columns:1fr}.btn{padding:0 20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  body{background:#fff;padding:0}
+  .bar,.side,.toast,.no-print,#main,#admin,.hero .verse,.demo{display:none!important}
+  #done{display:block!important}
+  .panel{box-shadow:none;border-color:#ccc}
+}
+</style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <div class="emblem" id="emblem"></div>
+  <h1 id="school"></h1>
+  <p class="term" id="term"></p>
+  <p class="period" id="period"></p>
+  <div class="rule">✦</div>
+  <p class="verse">你的話是我腳前的燈，是我路上的光。<small>詩篇 119:105</small></p>
+  <div class="demo" id="demo">示範模式：尚未連接後台，資料只會存在這台裝置。</div>
+</header>
+
+<!-- 學生首頁 -->
+<main class="wrap" id="main">
+  <section class="panel">
+    <h2 class="step"><b>壹</b>報到</h2>
+    <p class="hint">平安！請寫下您的姓名。</p>
+    <input class="field" id="name" type="text" maxlength="40" autocomplete="name" enterkeyhint="done" placeholder="姓名" aria-label="學生姓名">
+  </section>
+
+  <section style="margin-top:26px">
+    <h2 class="step" style="padding:0 2px"><b>貳</b>選課</h2>
+    <p class="hint" style="padding:0 2px">點選卡片即可勾選，可複選。</p>
+    <div class="chips" id="chips" role="group" aria-label="課程篩選"></div>
+    <div id="list" aria-live="polite"><p class="empty">課程載入中…</p></div>
+  </section>
+  <footer>願主賜福您這學期的學習與服事</footer>
+</main>
+
+<!-- 完成頁 -->
+<section class="wrap" id="done">
+  <div class="panel">
+    <div class="seal"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h2>報到完成</h2>
+    <p class="hint" id="doneMsg" style="margin-top:6px"></p>
+    <div class="receipt">
+      <div class="total"><span id="rName"></span><span id="rTime" style="font-family:var(--sans);font-weight:400;font-size:13.5px;color:var(--soft)"></span></div>
+      <ul class="sum" id="rList"></ul>
+      <div class="total"><span>合計</span><span id="rTotal"></span></div>
+    </div>
+    <div class="row no-print">
+      <a class="btn gold" id="pdfBtn" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener">查看 PDF</a>
+      <button class="btn ghost" id="again">下一位報到</button>
+    </div>
+  </div>
+</section>
+
+<!-- 後台 -->
+<section class="wrap" id="admin">
+  <div class="panel">
+    <h2 class="step"><b>後台</b>課程增修</h2>
+    <p class="hint">修改後所有學生的頁面會立即更新。</p>
+    <div class="row" style="margin-top:6px">
+      <button class="btn sm" id="aAdd">＋ 新增課程</button>
+      <button class="btn sm ghost" id="aSet">設定</button>
+      <button class="btn sm ghost" id="aExit">返回首頁</button>
+    </div>
+    <div id="aList" style="margin-top:10px"></div>
+    <div class="row"><button class="btn sm ghost" id="aSeed">匯入預設課表（覆蓋現有課程）</button></div>
+  </div>
+</section>
+
+<div class="bar no-print" id="bar"><div class="wrap">
+  <div class="count"><b id="cnt">尚未選課</b><span id="cred">請勾選課程</span></div>
+  <button class="btn" id="submit" disabled>送出</button>
+</div></div>
+
+<button class="side no-print" id="side" aria-label="後台管理">後台</button>
+<div class="toast" id="toast" role="status"></div>
+
+<dialog id="dConfirm"><div class="dlg">
+  <h2>請確認選課內容</h2>
+  <div class="total" style="margin-top:8px"><span id="cName"></span></div>
+  <ul class="sum" id="cList"></ul>
+  <div class="total"><span>合計</span><span id="cTotal"></span></div>
+  <div class="row"><button class="btn ghost" data-close>再修改</button><button class="btn" id="go">確認送出</button></div>
+</div></dialog>
+
+<dialog id="dLogin"><form class="dlg" method="dialog" id="fLogin">
+  <h2>後台登入</h2>
+  <label for="pw">管理密碼</label>
+  <input class="field" id="pw" type="password" inputmode="numeric" autocomplete="off">
+  <div class="row"><button class="btn ghost" type="button" data-close>取消</button><button class="btn" type="submit">進入</button></div>
+</form></dialog>
+
+<dialog id="dEdit"><form class="dlg" id="fEdit">
+  <h2 id="eTitle">編輯課程</h2>
+  <label>課程名稱</label><input class="field" name="name" required maxlength="60">
+  <div class="two">
+    <div><label>課程代碼</label><input class="field" name="code" maxlength="20"></div>
+    <div><label>學分</label><input class="field" name="credits" type="number" step="0.25" min="0" inputmode="decimal"></div>
+    <div><label>教師</label><input class="field" name="teacher" maxlength="40"></div>
+    <div><label>類別（年級／選修…）</label><input class="field" name="tag" maxlength="20" list="tags"></div>
+    <div><label>分組（週一／寒假密集…）</label><input class="field" name="group" maxlength="20" list="groups"></div>
+    <div><label>排序（數字小的在前）</label><input class="field" name="order" type="number" inputmode="numeric"></div>
+  </div>
+  <label>上課時間</label><input class="field" name="time" maxlength="80">
+  <label>課程簡述</label><textarea class="field" name="desc" maxlength="400"></textarea>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink)"><input type="checkbox" name="on" style="width:22px;height:22px"> 開放選課</label>
+  <datalist id="tags"></datalist><datalist id="groups"></datalist>
+  <div class="row"><button class="btn danger sm" type="button" id="eDel">刪除</button><button class="btn ghost" type="button" data-close>取消</button><button class="btn" type="submit">儲存</button></div>
+</form></dialog>
+
+<dialog id="dSet"><form class="dlg" id="fSet">
+  <h2>設定</h2>
+  <label>選課結果收件信箱</label><input class="field" name="mailTo" type="email" required>
+  <label>新的管理密碼（不改請留空）</label><input class="field" name="newPw" type="password" autocomplete="new-password">
+  <div class="row"><button class="btn ghost" type="button" data-close>取消</button><button class="btn" type="submit">儲存</button></div>
+</form></dialog>
+
+<script>
+/* ============ 預設課表（2026 學年度春季） ============ */
+const SEED = [
+ ["週一","一年級","MCS 527","個人佈道",3,"王武聰","週一 9:10–16:00","上課日：02/22、03/08、03/15、03/22、03/29、04/12、04/26"],
+ ["週一","二年級","PCS 540-2","教牧協談",3,"潘美惠","週一 9:10–12:00","03/01、04/05 除外。台中教育中心實體上課，其他地區視訊。"],
+ ["週一","家庭事工","FMS 514","婚姻與家人關係",2,"林秀慧","9:20–12:00、13:40–16:30","上課日：02/22、03/06、03/15、03/22、04/12。家庭事工科一年級必修，僅開放當科系學生。"],
+ ["週一","家庭事工","FMS 516","親職教育",2,"涂妙如、莊瓊惠","9:20–12:00、13:40–16:30","上課日：04/26、05/03、05/10、05/17、05/24。家庭事工科一年級必修，僅開放當科系學生。"],
+ ["週二","一年級","TSS 500","釋經學",3,"黃基源","週二 9:20–12:00","04/06 除外"],
+ ["週二","三年級","MCS 541","宣教學概論",3,"潘秋郎","週二 9:20–12:00","04/06 除外"],
+ ["週二","二年級","CHS 510","教會歷史",3,"林淑清","週二 13:40–16:35","共 13 次，04/06–04/20 除外"],
+ ["週二","三年級","PTS 520","畢業講道",2,"陳敏欽","週二 13:40–16:20","02/23–05/04（04/06 除外）"],
+ ["週三","教牧輔導","PCS 553","婚姻家庭聖經藍圖",3,"黃智優","08:00–10:50","02/15–06/11。教牧輔導碩士科一年級必修，僅開放當科系學生。"],
+ ["週三","必修","","實習課程",0.5,"陳敏欽","週三 13:40–16:20","03/03 牧會心得（0.25 學分）、04/28 牧會專題（0.25 學分）"],
+ ["週三","三年級","PTS 556","教會禮儀實踐",1,"張復民","週三 13:40–16:20","上課日：03/10、03/24、03/31、04/21、05/05"],
+ ["週三","教牧輔導","PCS 540","教牧協談",3,"張宰金","14:00–16:50","02/15–06/11。教牧輔導碩士科一年級必修，僅開放當科系學生。"],
+ ["週四","一年級","OTS 527","舊約歷史書",3,"林彩雲","週四 9:20–12:00","04/08 除外"],
+ ["週四","二年級","NTS 578","一般書信與啟示錄",3,"黃基源","週四 9:20–12:00","04/08 除外"],
+ ["週四","二年級","TSS 542","系統神學 II",3,"莊信德","週四 13:40–16:30","02/25–06/17（04/08、04/22、06/10 除外）"],
+ ["週四","三年級","OTS 559","先知書研究",3,"蕭雅鴻","週四 13:40–16:30","03/25、04/08 除外"],
+ ["週五","一年級","NTS 556","保羅書信",3,"黃基源","週五 9:10–12:00","04/09、04/30 除外"],
+ ["週五","三年級","TSS 543","系統神學 III",2,"莊信德","週五 9:20–12:00","共 10 次：02/26、03/05、03/12、03/19、03/26、04/02、04/16、05/07、05/14、05/21"],
+ ["週五","二年級","PTS 524","講道學 II",3,"陳敏欽","週五 9:00–15:50","共 7 次：02/26、03/12、03/26、04/02、04/16、05/07、05/21"],
+ ["寒假密集課","三年級","PTS 548","教會領導與治理",2,"柴子高","01/18（一）–01/22（五）","9:20–12:00、13:00–15:40。新莊校區。"],
+ ["寒假密集課","一年級","CES 510","基督教教育概論",3,"高頌慈","02/15（一）–02/19（五）","9:00–12:00、13:00–18:00。新莊校區。"],
+ ["暑假密集課","選修","PTS 551","從歌唱到說話",1,"徐世賢、陳仰恩","06/14（一）–06/18（五）","9:20–12:00；13:00 起個別指導（給願意接受個別指導者）。新莊校區。"],
+ ["暑假密集課","選修","NTS 591","AI 協作啟示錄引用舊約聖經研究",2,"吳榮滁","07/12（一）–07/16（五）9:30–11:30","老師實體授課＋Q&A；另需課前觀看影片（非錄影課）。新莊校區。"],
+ ["高雄校區","選修","NTS 576","希伯來書",2,"陳雅慧","每週一 13:40–16:40","04/12–06/07，共 9 堂，實體課程（開放給南區校友）。"]
+].map((r,i)=>({id:"s"+(i+1),on:true,order:(i+1)*10,group:r[0],tag:r[1],code:r[2],name:r[3],credits:r[4],teacher:r[5],time:r[6],desc:r[7]}));
+
+/* ============ 工具 ============ */
+const $=s=>document.querySelector(s), LIVE=!!CONFIG.API_URL, LS="lestw_courses_demo";
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
+let courses=[], picked=new Set(), filter="全部", adminPw="", lastPdfUrl="";
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),2800)}
+const fmtCr=n=>(Math.round(n*100)/100)+" 學分";
+async function api(action,data={}){
+  // 以 text/plain 傳送，避免 Apps Script 不支援的 CORS 預檢
+  const r=await fetch(CONFIG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,...data}),redirect:"follow"});
+  const j=await r.json(); if(!j.ok) throw new Error(j.error||"發生錯誤"); return j;
+}
+const demoLoad=()=>{try{return JSON.parse(localStorage.getItem(LS))||SEED}catch(e){return SEED}};
+const demoSave=()=>{try{localStorage.setItem(LS,JSON.stringify(courses))}catch(e){}};
+
+/* ============ 首頁 ============ */
+function header(){
+  $("#school").textContent=CONFIG.SCHOOL; $("#term").textContent=CONFIG.TERM; $("#period").textContent=CONFIG.PERIOD;
+  const em=$("#emblem");
+  if(CONFIG.LOGO_URL){const i=el("img");i.src=CONFIG.LOGO_URL;i.alt=CONFIG.SCHOOL;em.append(i)}
+  else em.innerHTML='<svg viewBox="0 0 76 76" width="76" height="76" aria-hidden="true"><circle cx="38" cy="38" r="36" fill="#fffdf8" stroke="#e3a224" stroke-width="1.5"/><circle cx="38" cy="38" r="30" fill="none" stroke="#4a1d6e" stroke-width="1" stroke-dasharray="1 4"/><path d="M38 18v40M26 31h24" stroke="#4a1d6e" stroke-width="4" stroke-linecap="round"/></svg>';
+  if(!LIVE) $("#demo").style.display="block";
+}
+async function load(all){
+  try{ courses = LIVE ? (await api(all?"adminCourses":"courses",{password:adminPw})).courses : demoLoad(); }
+  catch(e){ $("#list").innerHTML=""; $("#list").append(el("p","empty","課程載入失敗，請重新整理頁面。（"+e.message+"）")); throw e; }
+  courses.sort((a,b)=>(a.order||0)-(b.order||0));
+}
+function render(){
+  const open=courses.filter(c=>c.on);
+  // 清掉已下架的勾選
+  picked.forEach(id=>{if(!open.some(c=>c.id===id))picked.delete(id)});
+  const tags=["全部",...new Set(open.map(c=>c.tag).filter(Boolean))];
+  if(!tags.includes(filter))filter="全部";
+  const chips=$("#chips");chips.innerHTML="";
+  tags.forEach(t=>{const b=el("button","chip",t);b.type="button";b.setAttribute("aria-pressed",t===filter);b.onclick=()=>{filter=t;render()};chips.append(b)});
+  const list=$("#list");list.innerHTML="";
+  const shown=open.filter(c=>filter==="全部"||c.tag===filter);
+  if(!shown.length){list.append(el("p","empty",open.length?"這個類別目前沒有課程。":"目前沒有開放選課的課程。"));updateBar();return}
+  let g=null;
+  shown.forEach(c=>{
+    if(c.group!==g){g=c.group;list.append(el("h3","group",g||"其他"))}
+    const card=el("label","course"), cb=el("input");cb.type="checkbox";cb.checked=picked.has(c.id);
+    cb.onchange=()=>{cb.checked?picked.add(c.id):picked.delete(c.id);updateBar()};
+    const tick=el("span","tick");tick.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const top=el("div","c-top");
+    if(c.tag){const t=el("span","tag",c.tag);t.dataset.t=c.tag;top.append(t)}
+    if(c.code)top.append(el("span","code",c.code));
+    const meta=el("p","c-meta");
+    [c.teacher,c.credits!==""&&c.credits!=null?fmtCr(+c.credits):"",c.time].filter(Boolean).forEach(x=>meta.append(el("span",null,x)));
+    card.append(cb,tick,top,el("p","c-name",c.name),meta);
+    if(c.desc)card.append(el("p","c-desc",c.desc));
+    list.append(card);
+  });
+  updateBar();
+}
+const chosen=()=>courses.filter(c=>picked.has(c.id));
+const total=()=>chosen().reduce((s,c)=>s+(+c.credits||0),0);
+function updateBar(){
+  const n=picked.size;
+  $("#cnt").textContent=n?`已選 ${n} 門`:"尚未選課";
+  $("#cred").textContent=n?"共 "+fmtCr(total()):"請勾選課程";
+  $("#submit").disabled=!n;
+}
+function fillSum(ul,items){ul.innerHTML="";items.forEach(c=>{const li=el("li");li.append(el("span",null,(c.code?c.code+"　":"")+c.name),el("span",null,fmtCr(+c.credits||0)));ul.append(li)})}
+
+$("#submit").onclick=()=>{
+  const name=$("#name").value.trim();
+  if(!name){toast("請先填寫姓名");$("#name").focus();$("#name").scrollIntoView({behavior:"smooth",block:"center"});return}
+  $("#cName").textContent=name; fillSum($("#cList"),chosen()); $("#cTotal").textContent=fmtCr(total());
+  $("#dConfirm").showModal();
+};
+$("#go").onclick=async()=>{
+  const btn=$("#go"), name=$("#name").value.trim(), items=chosen();
+  btn.disabled=true;btn.textContent="送出中…";
+  try{
+    let msg="示範模式：尚未寄信。可按「查看 PDF」用列印功能另存。";
+    if(lastPdfUrl){URL.revokeObjectURL(lastPdfUrl);lastPdfUrl=""}
+    const pdf=$("#pdfBtn");pdf.removeAttribute("href");pdf.onclick=null;
+    if(LIVE){
+      const r=await api("submit",{name,ids:items.map(c=>c.id)});
+      const bin=atob(r.pdf),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      lastPdfUrl=URL.createObjectURL(new Blob([u8],{type:"application/pdf"}));
+      pdf.href=lastPdfUrl;
+      msg=r.mailed?"選課結果已寄出，並已存成 PDF。":"選課已記錄並存成 PDF，但寄信未成功，請告知同工。";
+    }else pdf.onclick=e=>{e.preventDefault();window.print()};
+    $("#doneMsg").textContent=msg; $("#rName").textContent=name;
+    $("#rTime").textContent=new Date().toLocaleString("zh-TW",{hour12:false});
+    fillSum($("#rList"),items); $("#rTotal").textContent=`${items.length} 門 · ${fmtCr(total())}`;
+    $("#dConfirm").close(); view("done");
+  }catch(e){toast("送出失敗："+e.message)}
+  btn.disabled=false;btn.textContent="確認送出";
+};
+$("#again").onclick=()=>{picked.clear();$("#name").value="";filter="全部";render();view("main")};
+
+function view(v){
+  $("#main").style.display=v==="main"?"":"none";
+  $("#done").style.display=v==="done"?"block":"none";
+  $("#admin").style.display=v==="admin"?"block":"none";
+  $("#bar").style.display=v==="main"?"":"none";
+  $("#side").style.display=v==="admin"?"none":"";
+  window.scrollTo({top:0});
+}
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+/* ============ 後台 ============ */
+$("#side").onclick=()=>{$("#pw").value="";$("#dLogin").showModal()};
+$("#fLogin").onsubmit=async e=>{
+  e.preventDefault();const pw=$("#pw").value;
+  try{
+    if(LIVE){adminPw=pw;await load(true)}
+    else{if(pw!==(localStorage.getItem(LS+"_pw")||"8888"))throw new Error("密碼錯誤");adminPw=pw}
+    $("#dLogin").close();renderAdmin();view("admin");
+  }catch(err){adminPw="";toast(err.message||"密碼錯誤")}
+};
+function renderAdmin(){
+  const box=$("#aList");box.innerHTML="";
+  if(!courses.length)box.append(el("p","empty","尚無課程，可按下方「匯入預設課表」。"));
+  courses.forEach(c=>{
+    const row=el("div","a-item"+(c.on?"":" off")), t=el("div","t");
+    t.append(el("b",null,c.name+(c.on?"":"（已下架）")),el("small",null,[c.group,c.tag,c.code,c.teacher].filter(Boolean).join(" · ")));
+    const b=el("button","btn sm ghost","編輯");b.onclick=()=>openEdit(c);
+    row.append(t,b);box.append(row);
+  });
+  $("#tags").innerHTML="";$("#groups").innerHTML="";
+  new Set(courses.map(c=>c.tag).filter(Boolean)).forEach(v=>{const o=el("option");o.value=v;$("#tags").append(o)});
+  new Set(courses.map(c=>c.group).filter(Boolean)).forEach(v=>{const o=el("option");o.value=v;$("#groups").append(o)});
+}
+let editing=null;
+function openEdit(c){
+  editing=c;const f=$("#fEdit");
+  $("#eTitle").textContent=c?"編輯課程":"新增課程";$("#eDel").style.display=c?"":"none";
+  const d=c||{on:true,order:(Math.max(0,...courses.map(x=>+x.order||0))+10),credits:""};
+  ["name","code","credits","teacher","tag","group","order","time","desc"].forEach(k=>f.elements[k].value=d[k]??"");
+  f.elements.on.checked=!!d.on;$("#dEdit").showModal();
+}
+$("#aAdd").onclick=()=>openEdit(null);
+$("#fEdit").onsubmit=async e=>{
+  e.preventDefault();const f=e.target,c={id:editing?editing.id:""};
+  ["name","code","teacher","tag","group","time","desc"].forEach(k=>c[k]=f.elements[k].value.trim());
+  c.credits=f.elements.credits.value===""?"":+f.elements.credits.value;c.order=+f.elements.order.value||0;c.on=f.elements.on.checked;
+  try{
+    if(LIVE)await api("saveCourse",{password:adminPw,course:c});
+    else{if(!c.id){c.id="d"+Date.now();courses.push(c)}else Object.assign(editing,c);demoSave()}
+    $("#dEdit").close();await refreshAdmin();toast("已儲存");
+  }catch(err){toast(err.message)}
+};
+$("#eDel").onclick=async()=>{
+  if(!editing||!confirm(`確定刪除「${editing.name}」？`))return;
+  try{
+    if(LIVE)await api("deleteCourse",{password:adminPw,id:editing.id});
+    else{courses=courses.filter(x=>x.id!==editing.id);demoSave()}
+    $("#dEdit").close();await refreshAdmin();toast("已刪除");
+  }catch(err){toast(err.message)}
+};
+async function refreshAdmin(){if(LIVE)await load(true);else courses.sort((a,b)=>(a.order||0)-(b.order||0));renderAdmin()}
+$("#aSeed").onclick=async()=>{
+  if(!confirm("將以 2026 學年度春季預設課表覆蓋目前所有課程，確定嗎？"))return;
+  try{
+    if(LIVE)await api("seed",{password:adminPw,courses:SEED});else{courses=JSON.parse(JSON.stringify(SEED));demoSave()}
+    await refreshAdmin();toast("已匯入預設課表");
+  }catch(err){toast(err.message)}
+};
+$("#aSet").onclick=async()=>{
+  const f=$("#fSet");f.elements.newPw.value="";
+  try{f.elements.mailTo.value=LIVE?(await api("getSettings",{password:adminPw})).mailTo:(localStorage.getItem(LS+"_mail")||"owen163@gmail.com");$("#dSet").showModal()}
+  catch(err){toast(err.message)}
+};
+$("#fSet").onsubmit=async e=>{
+  e.preventDefault();const f=e.target,mailTo=f.elements.mailTo.value.trim(),newPw=f.elements.newPw.value;
+  try{
+    if(LIVE)await api("saveSettings",{password:adminPw,mailTo,newPassword:newPw});
+    else{localStorage.setItem(LS+"_mail",mailTo);if(newPw)localStorage.setItem(LS+"_pw",newPw)}
+    if(newPw)adminPw=newPw;$("#dSet").close();toast("設定已儲存");
+  }catch(err){toast(err.message)}
+};
+$("#aExit").onclick=async()=>{adminPw="";try{await load(false)}catch(e){}render();view("main")};
+
+/* ============ 啟動 ============ */
+header();
+load(false).then(render).catch(()=>{});
+</script>
+</body>
+</html>
