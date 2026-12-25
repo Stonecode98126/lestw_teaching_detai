@@ -7,13 +7,14 @@
 <title>報到選課｜台灣正道福音神學院</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 /* ============ 設定（只需要改這裡） ============ */
 const CONFIG = {
   // 部署 Apps Script 後，把「網頁應用程式網址」貼在這裡。留空＝示範模式（資料只存在本機瀏覽器）。
   API_URL: "https://script.google.com/macros/s/AKfycbxwQIYKyVZgUqewvVgAUk0aXRqx8FmFXMuHuAGiAeonD0F616-k23I3hHgQtoc1boSd-Q/exec",
-  // 學院標誌圖檔網址或相對路徑（例如 "logo.png"）。留空則顯示簡單的十字徽記。
+  // 學院標誌圖檔網址或相對路徑（例如 "logo.png"）。留空則顯示 3D 飄動標誌（裝置不支援時退回簡單的十字徽記）。
   LOGO_URL: "",
   SCHOOL: "台灣正道福音神學院",
   TERM: "2026 學年度碩士科 · 春季課程",
@@ -25,6 +26,7 @@ const CONFIG = {
   --paper:#faf5ea; --card:#fffdf8; --ink:#2c2135; --soft:#6f6478; --line:#e7dcc8;
   --purple:#4a1d6e; --purple-2:#6a3a94; --gold:#e3a224; --gold-soft:#f8e9c4;
   --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --royal:"Kaisei Decol","Noto Serif TC","Songti TC","PMingLiU",serif;
   --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
   --safe-b:env(safe-area-inset-bottom,0px);
 }
@@ -38,10 +40,11 @@ button{cursor:pointer}
 .wrap{max-width:760px;margin:0 auto;padding:0 18px}
 
 /* 頁首 */
-.hero{text-align:center;padding-top:44px;padding-bottom:26px}
-.emblem{width:76px;height:76px;margin:0 auto 14px;display:grid;place-items:center}
+.hero{text-align:center;padding-top:28px;padding-bottom:26px}
+.emblem{width:168px;height:168px;margin:0 auto 6px;display:grid;place-items:center}
+.emblem canvas{width:100%;height:100%;display:block}
 .emblem img{max-width:100%;max-height:100%}
-.hero h1{font-family:var(--serif);font-weight:900;font-size:clamp(26px,7vw,38px);letter-spacing:.14em;margin:0;color:var(--purple)}
+.hero h1{font-family:var(--royal);font-weight:700;font-size:clamp(26px,7vw,38px);letter-spacing:.14em;margin:0;color:var(--purple)}
 .hero .term{font-family:var(--serif);font-weight:700;margin:8px 0 2px;letter-spacing:.08em}
 .hero .period{color:var(--soft);font-size:14px}
 .rule{display:flex;align-items:center;gap:12px;margin:22px auto 0;max-width:340px;color:var(--gold)}
@@ -262,6 +265,126 @@ footer{text-align:center;color:var(--soft);font-size:12.5px;padding:30px 0 10px}
 </form></dialog>
 
 <script>
+/* ============ 3D 飄動標誌（three.js） ============ */
+function initLogo3D(host){
+  if(!window.THREE) return false;
+  let renderer;
+  const canvas=document.createElement("canvas");
+  try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true}); }catch(e){ return false; }
+  const AMP=1.5;            // 飄動強度（最大）
+  const PX=168;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(PX,PX,false);
+  renderer.setClearColor(0x000000,0);
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-label",CONFIG.SCHOOL+" 標誌");
+  host.append(canvas);
+
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(32,1,0.1,100);
+  camera.position.set(0,-0.45,18.5); camera.lookAt(0,-0.45,0);
+
+  scene.add(new THREE.HemisphereLight(0xffffff,0xcfcfd6,0.85));
+  const sun=new THREE.DirectionalLight(0xffffff,0.75);
+  sun.position.set(-3.5,6,9); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-7; sun.shadow.camera.right=7; sun.shadow.camera.top=7; sun.shadow.camera.bottom=-7;
+  sun.shadow.camera.near=1; sun.shadow.camera.far=30; sun.shadow.bias=-0.0008; sun.shadow.radius=4;
+  scene.add(sun);
+
+  const logo=new THREE.Group(); scene.add(logo);
+  const SIZE=10.24, SEG=96, CY=1.22;
+
+  function clothTexture(color,drawPath){
+    const S=1024, cv=document.createElement("canvas"); cv.width=cv.height=S;
+    const g=cv.getContext("2d");
+    g.fillStyle=color; g.beginPath(); drawPath(g); g.closePath(); g.fill();
+    g.globalCompositeOperation="source-atop"; g.lineWidth=0.6;   // 淡淡的織紋
+    for(let k=-1024;k<2048;k+=3){
+      g.strokeStyle="rgba(255,255,255,0.045)"; g.beginPath(); g.moveTo(k,0); g.lineTo(k+1024,1024); g.stroke();
+      g.strokeStyle="rgba(0,0,0,0.04)"; g.beginPath(); g.moveTo(k,1024); g.lineTo(k+1024,0); g.stroke();
+    }
+    const tex=new THREE.CanvasTexture(cv); tex.encoding=THREE.sRGBEncoding; return tex;
+  }
+  function makeCloth(color,drawPath,z){
+    const tex=clothTexture(color,drawPath);
+    const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);
+    const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.72,metalness:0}));
+    mesh.position.z=z; mesh.castShadow=true; mesh.receiveShadow=true;
+    mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:0.5});
+    mesh.userData.base=geo.attributes.position.array.slice();
+    logo.add(mesh); return mesh;
+  }
+  // 紫色布料
+  const purple=makeCloth("#5b2d8a",g=>{
+    g.moveTo(470,180); g.quadraticCurveTo(660,158,855,215); g.lineTo(528,872); g.lineTo(190,655);
+    g.quadraticCurveTo(105,600,160,520); g.lineTo(440,195); g.quadraticCurveTo(452,180,470,180);
+  },0);
+  // 黃綠色布料（在紫色後面，從右側露出）
+  const green=makeCloth("#b9c85a",g=>{ g.moveTo(560,255); g.lineTo(905,292); g.lineTo(565,850); g.lineTo(300,640); },-0.38);
+
+  // 白色十字（靜止，含鏤空）
+  const white=new THREE.MeshStandardMaterial({color:0xf6f6f3,roughness:0.45});
+  const cross=new THREE.Group(); cross.position.z=0.34; logo.add(cross);
+  function extrude(shape,depth){
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:0.025,bevelSize:0.025,bevelOffset:-0.025,bevelSegments:3,curveSegments:48}),white);
+    m.castShadow=true; m.receiveShadow=true; cross.add(m);
+  }
+  const ring=new THREE.Shape(); ring.absarc(0,CY,1.62,0,Math.PI*2,false);
+  const hole=new THREE.Path(); hole.absarc(0,CY,1.36,0,Math.PI*2,true); ring.holes.push(hole);
+  extrude(ring,0.12);
+  const H=0.21, E=0.095, P=(x,y)=>[x,CY+y];
+  const trace=(path,pts)=>{pts.forEach((p,i)=>i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1])); path.closePath(); return path};
+  const crossShape=trace(new THREE.Shape(),[
+    P(0,1.78),P(0.2,1.57),P(H,H),P(1.76,0.2),P(1.96,0),P(1.76,-0.2),P(H,-H),P(0.19,-1.9),P(0,-4.84),
+    P(-0.19,-1.9),P(-H,-H),P(-1.76,-0.2),P(-1.96,0),P(-1.76,0.2),P(-H,H),P(-0.2,1.57)]);
+  crossShape.holes.push(trace(new THREE.Path(),[P(0,1.5),P(E,E),P(1.7,0),P(E,-E),P(0,-2.75),P(-E,-E),P(-1.7,0),P(-E,E)]));
+  extrude(crossShape,0.17);
+
+  // 波浪：風從左上吹向右下；布料只往後鼓動，不會穿過十字
+  const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+  function wave(mesh,t,amp,lag,back){
+    const pos=mesh.geometry.attributes.position, a=pos.array, b=mesh.userData.base, s=t-lag;
+    const gust=0.8+0.2*Math.sin(s*0.37);
+    for(let i=0;i<a.length;i+=3){
+      const x=b[i], y=b[i+1];
+      const w=0.04+0.96*smooth(0.3,3.8,Math.hypot(x,y-CY));
+      const p1=1.45*x-0.95*y-s*2.0, p2=0.6*x-2.0*y-s*1.3+1.7, p3=3.2*x+1.1*y-s*3.1+0.6;
+      const n=0.58*Math.sin(p1)+0.3*Math.sin(p2)+0.12*Math.sin(p3);
+      a[i+2]=(amp*gust*(n-1)-back)*w*AMP;
+      const c=Math.cos(p1)*w*AMP;
+      a[i]=x-c*0.06; a[i+1]=y+c*0.04;
+    }
+    pos.needsUpdate=true; mesh.geometry.computeVertexNormals();
+  }
+
+  const target={x:0,y:0}, cur={x:0,y:0};
+  window.addEventListener("pointermove",e=>{target.x=(e.clientX/window.innerWidth)*2-1;target.y=(e.clientY/window.innerHeight)*2-1},{passive:true});
+
+  // 捲出畫面或分頁在背景時暫停，節省手機電力
+  let visible=true, running=false;
+  const clock=new THREE.Clock();
+  function frame(){
+    if(!visible||document.hidden){running=false;return}
+    const t=clock.getElapsedTime();
+    wave(purple,t,0.28,0,0); wave(green,t,0.3,0.3,0.3);
+    cur.x+=(target.x-cur.x)*0.05; cur.y+=(target.y-cur.y)*0.05;
+    logo.rotation.y=-0.3+cur.x*0.25; logo.rotation.x=-0.06+cur.y*0.15;
+    renderer.render(scene,camera);
+    requestAnimationFrame(frame);
+  }
+  const start=()=>{if(!running){running=true;requestAnimationFrame(frame)}};
+  if("IntersectionObserver" in window) new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible)start()}).observe(canvas);
+  document.addEventListener("visibilitychange",start);
+  start();
+  return true;
+}
+</script>
+
+<script>
 /* ============ 預設課表（2026 學年度春季） ============ */
 const SEED = [
  ["週一","一年級","MCS 527","個人佈道",3,"王武聰","週一 9:10–16:00","上課日：02/22、03/08、03/15、03/22、03/29、04/12、04/26"],
@@ -309,7 +432,7 @@ function header(){
   $("#school").textContent=CONFIG.SCHOOL; $("#term").textContent=CONFIG.TERM; $("#period").textContent=CONFIG.PERIOD;
   const em=$("#emblem");
   if(CONFIG.LOGO_URL){const i=el("img");i.src=CONFIG.LOGO_URL;i.alt=CONFIG.SCHOOL;em.append(i)}
-  else em.innerHTML='<svg viewBox="0 0 76 76" width="76" height="76" aria-hidden="true"><circle cx="38" cy="38" r="36" fill="#fffdf8" stroke="#e3a224" stroke-width="1.5"/><circle cx="38" cy="38" r="30" fill="none" stroke="#4a1d6e" stroke-width="1" stroke-dasharray="1 4"/><path d="M38 18v40M26 31h24" stroke="#4a1d6e" stroke-width="4" stroke-linecap="round"/></svg>';
+  else if(!initLogo3D(em)) em.innerHTML='<svg viewBox="0 0 76 76" width="76" height="76" aria-hidden="true"><circle cx="38" cy="38" r="36" fill="#fffdf8" stroke="#e3a224" stroke-width="1.5"/><circle cx="38" cy="38" r="30" fill="none" stroke="#4a1d6e" stroke-width="1" stroke-dasharray="1 4"/><path d="M38 18v40M26 31h24" stroke="#4a1d6e" stroke-width="4" stroke-linecap="round"/></svg>';
   if(!LIVE) $("#demo").style.display="block";
 }
 async function load(all){
